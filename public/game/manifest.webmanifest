@@ -1,0 +1,15 @@
+{
+  "name": "放鬆一下-夜市遊戲、白噪音",
+  "short_name": "放鬆一下",
+  "description": "戳戳樂、打地鼠夜市遊戲，加上呼吸引導與白噪音",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef4f3",
+  "theme_color": "#1f8a8a",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

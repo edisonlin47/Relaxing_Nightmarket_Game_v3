@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: relax-license-server
+    runtime: node
+    plan: free
+    buildCommand: echo "no build step"
+    startCommand: node server.js
+    envVars:
+      - key: ADMIN_USER
+        value: tester
+      - key: ADMIN_PASSWORD
+        sync: false

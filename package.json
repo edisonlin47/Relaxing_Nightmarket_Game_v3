@@ -1,0 +1,9 @@
+{
+  "name": "relax-license-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "放鬆一下 授權伺服器（遊戲網站 + 授權後台）",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}

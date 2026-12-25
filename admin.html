@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>授權後台</title>
+<style>
+:root{--ink:#2b1d14;--muted:#8a6f5c;--acc:#e8643c;--line:#eadfd3;--bg:#f7f3ef}
+*{box-sizing:border-box}
+body{margin:0;font-family:'PingFang TC','Noto Sans TC','Microsoft JhengHei',sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#2b1d14;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center}
+header button{background:none;border:1px solid #fff8;color:#fff;border-radius:8px;padding:5px 10px;cursor:pointer}
+main{padding:16px;max-width:960px;margin:0 auto}
+.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:#fff;border-radius:12px;padding:12px;box-shadow:0 1px 3px #0001}
+.stat b{display:block;font-size:1.4rem;color:var(--acc)}
+.stat small{color:var(--muted)}
+input,textarea{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;margin:3px 0;width:100%}
+textarea{min-height:90px;font-family:monospace;font-size:.85rem}
+.btn{border:0;border-radius:8px;padding:8px 12px;background:var(--acc);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.btn.g{background:#e7ddd2;color:var(--ink)}
+.btn.sm{padding:4px 8px;font-size:.82rem}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:.9rem}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#faf5f0;color:var(--muted)}
+.muted{color:var(--muted);font-size:.88rem}
+#login{max-width:340px;margin:12vh auto;background:#fff;border-radius:14px;padding:22px;box-shadow:0 2px 8px #0002}
+#lmsg{color:#b03a2e;min-height:1.2em}
+.hidden{display:none!important}
+code{font-family:monospace;background:#f5ede4;padding:1px 4px;border-radius:4px}
+</style>
+</head>
+<body>
+<div id="login">
+  <h2 style="margin-top:0">授權後台登入</h2>
+  <input id="un" placeholder="帳號" autocapitalize="off">
+  <input id="pw" type="password" placeholder="密碼">
+  <p id="lmsg"></p>
+  <button class="btn" id="loginBtn" style="width:100%">登入</button>
+</div>
+
+<div id="app" class="hidden">
+<header><b>放鬆一下 授權後台</b><button id="logout">登出</button></header>
+<main>
+  <div class="grid" id="stats"></div>
+
+  <div class="card">
+    <h3 style="margin:0 0 8px">原始序號產生器</h3>
+    <div class="row">
+      <label>產生數量 <input id="gCnt" type="number" value="1" min="1" max="100" style="width:90px"></label>
+      <label>每組附送介紹碼 <input id="gRef" type="number" value="3" min="0" max="20" style="width:90px"></label>
+      <button class="btn" id="gen">產生原始序號</button>
+    </div>
+    <textarea id="gOut" readonly placeholder="產生的序號與介紹碼會顯示在這裡，複製後交給客人"></textarea>
+    <button class="btn g sm" id="copyOut">複製全部</button>
+  </div>
+
+  <div class="card">
+    <h3 style="margin:0 0 8px">介紹碼產生器（可自由增加）</h3>
+    <div class="row">
+      <input id="rOrig" placeholder="原始序號，例如 O-XXXX-XXXX-XXXX" style="flex:1;min-width:220px">
+      <label>數量 <input id="rCnt" type="number" value="1" min="1" max="50" style="width:90px"></label>
+      <button class="btn" id="addRef">新增介紹碼</button>
+    </div>
+    <textarea id="rOut" readonly placeholder="新增的介紹碼會顯示在這裡"></textarea>
+  </div>
+
+  <div class="card">
+    <h3 style="margin:0 0 8px">價格設定</h3>
+    <div class="row">
+      <label>原價（NT$） <input id="price" type="number" min="0" style="width:140px"></label>
+      <button class="btn g" id="savePrice">儲存</button>
+      <span class="muted" id="priceMsg"></span>
+    </div>
+    <p class="muted">購買原始序號即贈送 30 日，系統會自動顯示提示訊息。</p>
+  </div>
+
+  <div class="card" style="overflow-x:auto">
+    <h3 style="margin:0 0 8px">原始序號列表</h3>
+    <table id="tbl"></table>
+  </div>
+</main>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtD=t=>t?new Date(t).toLocaleDateString('zh-TW'):'-';
+let token=sessionStorage.getItem('rl_admin')||'';
+async function api(path,data){
+  const r=await fetch(path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:data?JSON.stringify(data):undefined});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401){logout();throw new Error('請重新登入');}
+  if(!r.ok)throw new Error(j.err||'操作失敗');
+  return j;
+}
+function logout(){token='';sessionStorage.removeItem('rl_admin');$('app').classList.add('hidden');$('login').classList.remove('hidden');}
+function enter(){$('login').classList.add('hidden');$('app').classList.remove('hidden');refresh();}
+$('loginBtn').onclick=async()=>{
+  try{
+    const r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('un').value.trim(),password:$('pw').value})});
+    const j=await r.json();if(!r.ok)throw new Error(j.err);
+    token=j.token;sessionStorage.setItem('rl_admin',token);enter();
+  }catch(e){$('lmsg').textContent=e.message;}
+};
+$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click();});
+$('logout').onclick=logout;
+
+async function refresh(){
+  const o=await api('/api/admin/overview');
+  $('stats').innerHTML=[
+    ['原始序號',o.originals],['已啟用原始序號',o.activatedOriginals],['介紹碼總數',o.referrals],['已使用介紹碼',o.usedReferrals],
+    ['試用中',o.trialNow],['介紹碼試用中',o.refNow],['正式使用中',o.paidNow],['已停用',o.revoked],['目前原價 NT$',o.price]
+  ].map(([k,v])=>`<div class="stat"><small>${k}</small><b>${v}</b></div>`).join('');
+  $('price').value=o.price;
+  const list=await api('/api/admin/originals');
+  $('tbl').innerHTML=`<tr><th>原始序號</th><th>狀態</th><th>到期日</th><th>啟用裝置</th><th>介紹碼（使用狀況）</th></tr>`+
+    (list.length?list.map(x=>`<tr><td><code>${esc(x.code)}</code>${x.firstBonus?'<br><span class="muted">第一位購買者</span>':''}</td><td>${esc(x.state)}</td><td>${fmtD(x.expires)}</td><td>${esc(x.device||'-')}</td>
+      <td>${x.referrals.map(r=>`<div><code>${esc(r.code)}</code> ${r.used?'<span class="muted">已使用</span>':'<span style="color:#1f8a5b">可使用</span>'}</div>`).join('')||'<span class="muted">無</span>'}</td></tr>`).join(''):'<tr><td colspan="5" class="muted">還沒有原始序號</td></tr>');
+}
+$('gen').onclick=async()=>{
+  try{
+    const j=await api('/api/admin/originals',{count:$('gCnt').value,referrals:$('gRef').value});
+    $('gOut').value=j.items.map(it=>it.original+'\n   介紹碼：'+(it.referrals.join('、')||'（無）')).join('\n\n');
+    refresh();
+  }catch(e){alert(e.message);}
+};
+$('addRef').onclick=async()=>{
+  try{
+    const j=await api('/api/admin/referrals',{original:$('rOrig').value.trim().toUpperCase(),count:$('rCnt').value});
+    $('rOut').value=j.referrals.join('\n');refresh();
+  }catch(e){alert(e.message);}
+};
+$('savePrice').onclick=async()=>{
+  try{await api('/api/admin/price',{price:$('price').value});$('priceMsg').textContent='已儲存';refresh();}
+  catch(e){$('priceMsg').textContent=e.message;}
+};
+$('copyOut').onclick=()=>{const t=$('gOut');t.select();navigator.clipboard?navigator.clipboard.writeText(t.value):document.execCommand('copy');};
+
+if(token){api('/api/admin/overview').then(enter).catch(()=>{});}
+</script>
+</body>
+</html>
